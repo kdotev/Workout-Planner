@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Iron Plan — Workout Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0a; --card: #111; --border: #1a1a1a; --border2: #1f1f1f;
+    --text: #e0e0e0; --dim: #666; --dim2: #555; --dim3: #444; --dim4: #333;
+    --accent: #f97316; --red: #ef4444; --green: #22c55e;
+    --font: 'Outfit', sans-serif; --mono: 'JetBrains Mono', monospace;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; font-family: var(--font); border: none; background: none; color: inherit; }
+
+  #app { max-width: 520px; margin: 0 auto; padding: 0 0 120px; }
+
+  /* Header */
+  .header { padding: 20px 16px 12px; display: flex; align-items: center; gap: 12px; }
+  .header-text h1 { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; color: #fff; font-family: var(--mono); }
+  .header-text p { font-size: 11px; color: var(--dim2); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px; }
+
+  /* Nav */
+  .nav { display: flex; gap: 4px; padding: 0 16px; margin-bottom: 16px; }
+  .nav button { flex: 1; padding: 10px 0; border-radius: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; transition: all 0.2s; }
+  .nav .inactive { background: var(--card); border: 1px solid var(--border); color: var(--dim); }
+  .nav .active { background: linear-gradient(135deg, var(--accent), var(--red)); color: #fff; }
+
+  /* Toast */
+  .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-60px); background: var(--green); color: #fff; padding: 8px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 999; box-shadow: 0 4px 20px #22c55e44; transition: transform 0.3s ease; pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Schedule */
+  .schedule { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+  .day-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .day-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .day-label { display: flex; align-items: baseline; gap: 8px; }
+  .day-short { font-size: 12px; font-weight: 800; color: var(--accent); font-family: var(--mono); letter-spacing: 0.1em; }
+  .day-full { font-size: 13px; color: #777; }
+  .day-actions { display: flex; gap: 6px; }
+  .btn-add { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 6px; color: var(--accent); font-size: 11px; font-weight: 700; padding: 4px 10px; font-family: var(--mono); letter-spacing: 0.04em; }
+  .btn-clear { border: 1px solid #2a2a2a; border-radius: 6px; color: var(--dim2); font-size: 11px; padding: 4px 8px; font-family: var(--mono); }
+  .rest-day { font-size: 12px; color: var(--dim4); font-style: italic; }
+  .ex-list { display: flex; flex-direction: column; gap: 4px; }
+  .ex-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #0d0d0d; border-radius: 6px; border: 1px solid #181818; }
+  .ex-item-info { flex: 1; }
+  .ex-item-name { font-size: 13px; font-weight: 500; color: #ccc; }
+  .ex-item-sets { font-size: 11px; color: var(--dim); margin-left: 8px; font-family: var(--mono); }
+  .btn-remove { color: var(--dim3); font-size: 12px; padding: 2px 6px; }
+
+  /* Browse */
+  .browse { padding: 0 16px; }
+  .picking-for { font-size: 13px; color: #888; margin-bottom: 12px; text-align: center; }
+  .picking-for strong { color: #fff; }
+  .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cat-card { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--card); border: 1px solid; border-radius: 12px; padding: 20px 14px; transition: transform 0.15s; }
+  .cat-card:active { transform: scale(0.97); }
+  .cat-icon { font-size: 28px; }
+  .cat-name { font-size: 14px; font-weight: 700; letter-spacing: 0.02em; }
+  .cat-count { font-size: 11px; color: var(--dim2); }
+
+  /* Category Detail */
+  .cat-detail { padding: 0 16px 80px; }
+  .btn-back { color: #888; font-size: 13px; padding: 4px 0; margin-bottom: 12px; }
+  .cat-detail-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .cat-detail-header span { font-size: 28px; }
+  .cat-detail-header h2 { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+  .cat-detail-sub { font-size: 12px; color: var(--dim2); margin: 4px 0 16px; }
+  .ex-detail-list { display: flex; flex-direction: column; gap: 8px; }
+  .ex-detail-card { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border2); border-radius: 10px; text-align: left; transition: all 0.15s; background: var(--card); }
+  .ex-detail-card.selected { background: rgba(255,255,255,0.05); }
+  .checkbox { width: 20px; height: 20px; min-width: 20px; border-radius: 6px; border: 2px solid var(--dim4); display: grid; place-items: center; transition: all 0.15s; margin-top: 2px; }
+  .checkbox.checked { background: var(--accent); border-color: var(--accent); }
+  .checkbox svg { display: none; }
+  .checkbox.checked svg { display: block; }
+  .ex-detail-name { font-size: 14px; font-weight: 600; color: #ddd; margin-bottom: 4px; }
+  .ex-detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .ex-detail-sets { font-size: 12px; font-weight: 700; font-family: var(--mono); }
+  .ex-detail-note { font-size: 11px; color: var(--dim); }
+
+  /* Floating bar */
+  .floating-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid #222; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 99; transform: translateY(100%); transition: transform 0.25s ease; }
+  .floating-bar.show { transform: translateY(0); }
+  .floating-count { font-size: 13px; color: #aaa; font-weight: 600; }
+  .floating-btn { padding: 10px 20px; border-radius: 8px; color: #fff; font-size: 13px; font-weight: 700; }
+
+  /* Pick day */
+  .pick-day { padding: 0 16px; }
+  .pick-day h2 { font-size: 18px; font-weight: 700; color: #fff; margin: 0 0 16px; }
+  .pick-day-grid { display: flex; flex-direction: column; gap: 8px; }
+  .pick-day-btn { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--border2); border-radius: 10px; padding: 14px 16px; transition: border-color 0.15s; }
+  .pick-day-btn:active { border-color: var(--accent); }
+  .pick-day-name { font-size: 15px; font-weight: 700; color: #fff; }
+  .pick-day-count { font-size: 12px; color: var(--dim2); }
+
+  /* Progress bar */
+  .progress-wrap { padding: 0 16px; margin-bottom: 16px; }
+  .progress-info { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim2); margin-bottom: 6px; }
+  .progress-bar { height: 4px; background: #1a1a1a; border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.35s ease; background: linear-gradient(90deg, var(--accent), #fb923c); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Header -->
+  <div class="header">
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+      <rect width="36" height="36" rx="10" fill="url(#lg)"/>
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="36" y2="36"><stop stop-color="#f97316"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>
+      <rect x="7" y="15" width="5" height="6" rx="1" fill="#fff" opacity="0.95"/>
+      <rect x="24" y="15" width="5" height="6" rx="1" fill="#fff" opacity="0.95"/>
+      <rect x="4" y="13" width="4" height="10" rx="1.5" fill="#fff"/>
+      <rect x="28" y="13" width="4" height="10" rx="1.5" fill="#fff"/>
+      <rect x="12" y="17" width="12" height="2" rx="1" fill="#fff" opacity="0.9"/>
+    </svg>
+    <div class="header-text">
+      <h1>IRON PLAN</h1>
+      <p>Weekly Workout Planner</p>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav">
+    <button id="nav-schedule" class="active" onclick="showView('schedule')">Schedule</button>
+    <button id="nav-exercises" class="inactive" onclick="showView('browse')">Exercises</button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Schedule View -->
+  <div id="view-schedule">
+    <div class="progress-wrap">
+      <div class="progress-info"><span id="prog-count"></span><span id="prog-days"></span></div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+    </div>
+    <div class="schedule" id="schedule-list"></div>
+  </div>
+
+  <!-- Browse View -->
+  <div id="view-browse" class="hidden">
+    <div class="browse">
+      <p class="picking-for hidden" id="picking-for"></p>
+      <div class="cat-grid" id="cat-grid"></div>
+    </div>
+  </div>
+
+  <!-- Category Detail View -->
+  <div id="view-category" class="hidden">
+    <div class="cat-detail">
+      <button class="btn-back" onclick="goBackFromCategory()">← Categories</button>
+      <div class="cat-detail-header" id="cat-header"></div>
+      <p class="cat-detail-sub">Tap exercises to select, then add to a day.</p>
+      <div class="ex-detail-list" id="ex-detail-list"></div>
+    </div>
+  </div>
+
+  <!-- Pick Day View -->
+  <div id="view-pickday" class="hidden">
+    <div class="pick-day">
+      <button class="btn-back" onclick="showView('category')">← Back</button>
+      <h2 id="pick-day-title"></h2>
+      <div class="pick-day-grid" id="pick-day-grid"></div>
+    </div>
+  </div>
+
+  <!-- Floating Bar -->
+  <div class="floating-bar" id="floating-bar">
+    <span class="floating-count" id="floating-count"></span>
+    <button class="floating-btn" id="floating-btn"></button>
+  </div>
+</div>
+
+<script>
+/* ═══════ EXERCISE DATABASE ═══════ */
+const CATEGORIES = [
+  {
+    id: "full_body", name: "Full Body", icon: "🔥", color: "#f97316",
+    exercises: [
+      { id: "fb1", name: "Burpees", sets: "3 × 10", note: "Explosive, full range" },
+      { id: "fb2", name: "Thrusters (DB)", sets: "4 × 10", note: "Squat to press, one motion" },
+      { id: "fb3", name: "Kettlebell Swings", sets: "4 × 15", note: "Hip hinge, squeeze glutes at top" },
+      { id: "fb4", name: "Man Makers", sets: "3 × 8", note: "Row, push-up, clean & press" },
+      { id: "fb5", name: "Devil Press", sets: "3 × 10", note: "Burpee into DB snatch" },
+      { id: "fb6", name: "Turkish Get-Ups", sets: "3 × 5/side", note: "Slow & controlled" },
+      { id: "fb7", name: "Clean & Press (BB)", sets: "4 × 8", note: "Power from the floor" },
+      { id: "fb8", name: "Bear Crawls", sets: "3 × 40 yd", note: "Core tight, low to ground" },
+      { id: "fb9", name: "Battle Ropes", sets: "4 × 30 sec", note: "Alternating waves, stay low" },
+      { id: "fb10", name: "Box Jumps", sets: "4 × 10", note: "Land soft, step down" },
+      { id: "fb11", name: "Sled Push", sets: "4 × 40 yd", note: "Low handle, drive through legs" },
+      { id: "fb12", name: "Sled Pull (rope)", sets: "3 × 40 yd", note: "Hand over hand, sit low" },
+      { id: "fb13", name: "Wall Balls", sets: "4 × 15", note: "Deep squat, throw to target" },
+      { id: "fb14", name: "Rowing Machine Intervals", sets: "5 × 250m", note: "Rest 1 min between" },
+      { id: "fb15", name: "Sandbag Clean & Carry", sets: "3 × 50 yd", note: "Bear hug carry after clean" },
+      { id: "fb16", name: "Assault Bike Sprints", sets: "6 × 20 sec", note: "All out, rest 40 sec" },
+      { id: "fb17", name: "DB Snatch", sets: "4 × 8/arm", note: "Floor to overhead, one motion" },
+      { id: "fb18", name: "Medicine Ball Slams", sets: "3 × 12", note: "Full extension overhead, slam hard" },
+      { id: "fb19", name: "Farmer's Carry", sets: "4 × 60 yd", note: "Heavy DBs, shoulders back" },
+      { id: "fb20", name: "Tire Flips", sets: "3 × 8", note: "Drive with hips, not back" },
+      { id: "fb21", name: "Mountain Climbers", sets: "4 × 30 sec", note: "Fast feet, hips level" },
+      { id: "fb22", name: "Hang Power Cleans (BB)", sets: "4 × 6", note: "Explosive hip extension" },
+    ],
+  },
+  {
+    id: "chest", name: "Chest", icon: "💪", color: "#ef4444",
+    exercises: [
+      { id: "ch1", name: "Flat DB Bench Press", sets: "4 × 10", note: "Control the negative" },
+      { id: "ch2", name: "Incline DB Bench Press", sets: "3 × 10", note: "30-45° angle, upper chest" },
+      { id: "ch3", name: "Chest Dips", sets: "3 × 10", note: "Lean forward, deep stretch" },
+      { id: "ch4", name: "Cable Flyes (low-to-high)", sets: "3 × 12", note: "Squeeze at the top" },
+      { id: "ch5", name: "Flat Barbell Bench", sets: "4 × 8", note: "Arch back, plant feet" },
+      { id: "ch6", name: "Decline DB Press", sets: "3 × 10", note: "Lower chest emphasis" },
+      { id: "ch7", name: "Push-Ups (weighted)", sets: "3 × 15", note: "Plate on back" },
+      { id: "ch8", name: "Pec Deck Machine", sets: "3 × 12", note: "Pause & squeeze each rep" },
+      { id: "ch9", name: "Landmine Press", sets: "3 × 10/side", note: "Single arm, angled press" },
+      { id: "ch10", name: "Incline Barbell Bench", sets: "4 × 8", note: "Grip just outside shoulders" },
+      { id: "ch11", name: "Cable Flyes (high-to-low)", sets: "3 × 12", note: "Lower chest, cross hands" },
+      { id: "ch12", name: "Svend Press", sets: "3 × 12", note: "Squeeze plates together, press out" },
+      { id: "ch13", name: "Floor Press (DB)", sets: "4 × 10", note: "Tricep & chest lockout power" },
+      { id: "ch14", name: "Machine Chest Press", sets: "3 × 12", note: "Slow eccentric, explode up" },
+      { id: "ch15", name: "Decline Barbell Bench", sets: "4 × 8", note: "Short range, heavy load" },
+      { id: "ch16", name: "Close-Grip Push-Ups", sets: "3 × 15", note: "Hands diamond, inner chest" },
+      { id: "ch17", name: "Incline Cable Flyes", sets: "3 × 12", note: "Bench between cable stacks" },
+      { id: "ch18", name: "Smith Machine Bench", sets: "4 × 10", note: "Good for burnout sets" },
+      { id: "ch19", name: "Squeeze Press (DB)", sets: "3 × 12", note: "DBs touching, press together" },
+      { id: "ch20", name: "Single-Arm DB Bench", sets: "3 × 10/side", note: "Core stability + chest" },
+      { id: "ch21", name: "Tempo Push-Ups", sets: "3 × 10", note: "3 sec down, 1 sec up" },
+      { id: "ch22", name: "Plate Press-Out", sets: "3 × 12", note: "Hold plate, press straight out" },
+    ],
+  },
+  {
+    id: "back", name: "Back", icon: "🦍", color: "#8b5cf6",
+    exercises: [
+      { id: "bk1", name: "Lat Pulldowns", sets: "4 × 10", note: "Pull with elbows, not hands" },
+      { id: "bk2", name: "Seated Cable Rows", sets: "3 × 12", note: "1-sec squeeze at chest" },
+      { id: "bk3", name: "Bent-Over BB Rows", sets: "4 × 10", note: "45° torso, pull to navel" },
+      { id: "bk4", name: "Pull-Ups", sets: "3 × 8–10", note: "Full dead hang each rep" },
+      { id: "bk5", name: "T-Bar Rows", sets: "3 × 10", note: "Chest on pad, squeeze" },
+      { id: "bk6", name: "Single-Arm DB Row", sets: "3 × 10/side", note: "Elbow past torso" },
+      { id: "bk7", name: "Face Pulls", sets: "3 × 15", note: "Light, external rotation" },
+      { id: "bk8", name: "Meadows Rows", sets: "3 × 10/side", note: "Landmine, stretch at bottom" },
+      { id: "bk9", name: "Straight-Arm Pulldowns", sets: "3 × 12", note: "Lats only, no bicep" },
+      { id: "bk10", name: "Chin-Ups", sets: "3 × 8", note: "Underhand, bicep + lat" },
+      { id: "bk11", name: "Chest-Supported DB Row", sets: "4 × 10", note: "Incline bench, no momentum" },
+      { id: "bk12", name: "Close-Grip Lat Pulldown", sets: "3 × 12", note: "V-bar, squeeze low" },
+      { id: "bk13", name: "Pendlay Rows", sets: "4 × 6", note: "Dead stop each rep, explosive" },
+      { id: "bk14", name: "Cable Pullovers", sets: "3 × 12", note: "Straight arms, stretch lats" },
+      { id: "bk15", name: "Inverted Rows", sets: "3 × 12", note: "Bodyweight, bar at waist height" },
+      { id: "bk16", name: "Rack Pulls", sets: "4 × 6", note: "Above knee, heavy, squeeze traps" },
+      { id: "bk17", name: "Kroc Rows", sets: "2 × 20/side", note: "Heavy DB, controlled cheating" },
+      { id: "bk18", name: "Wide-Grip Cable Row", sets: "3 × 12", note: "Pull to upper abs, rear delts" },
+      { id: "bk19", name: "Neutral-Grip Pull-Ups", sets: "3 × 8", note: "Palms facing, easy on shoulders" },
+      { id: "bk20", name: "Seal Rows", sets: "3 × 10", note: "Lie flat on high bench, row up" },
+      { id: "bk21", name: "Deadlifts (conventional)", sets: "4 × 5", note: "Brace core, drive floor away" },
+      { id: "bk22", name: "Snatch-Grip Deadlifts", sets: "3 × 8", note: "Wide grip, massive upper back" },
+      { id: "bk23", name: "Machine Low Row", sets: "3 × 12", note: "Chest pad, squeeze hard" },
+    ],
+  },
+  {
+    id: "shoulders", name: "Shoulders", icon: "🎯", color: "#06b6d4",
+    exercises: [
+      { id: "sh1", name: "Seated DB Overhead Press", sets: "4 × 10", note: "Full lockout at top" },
+      { id: "sh2", name: "Lateral Raises", sets: "4 × 12", note: "Slight bend in elbow, slow" },
+      { id: "sh3", name: "Front Raises (DB)", sets: "3 × 12", note: "Alternate arms" },
+      { id: "sh4", name: "Arnold Press", sets: "3 × 10", note: "Rotate palms as you press" },
+      { id: "sh5", name: "Reverse Pec Deck", sets: "3 × 15", note: "Rear delts, hold peak" },
+      { id: "sh6", name: "Cable Lateral Raises", sets: "3 × 12/side", note: "Constant tension" },
+      { id: "sh7", name: "Barbell OHP (standing)", sets: "4 × 8", note: "Brace core, strict form" },
+      { id: "sh8", name: "Upright Rows (cable)", sets: "3 × 12", note: "Wide grip, elbows lead" },
+      { id: "sh9", name: "Lu Raises", sets: "3 × 10", note: "Lateral raise into front raise" },
+      { id: "sh10", name: "Bent-Over Rear Delt Flyes", sets: "3 × 15", note: "Chest on knees, light DBs" },
+      { id: "sh11", name: "Landmine Shoulder Press", sets: "3 × 10/side", note: "Angled press, easy on joints" },
+      { id: "sh12", name: "Machine Shoulder Press", sets: "4 × 10", note: "Controlled, full ROM" },
+      { id: "sh13", name: "Cable Front Raises", sets: "3 × 12", note: "One arm at a time, slow" },
+      { id: "sh14", name: "DB Y-Raises", sets: "3 × 12", note: "45° angle out, lower traps" },
+      { id: "sh15", name: "Band Pull-Aparts", sets: "4 × 20", note: "Rear delts, great warm-up" },
+      { id: "sh16", name: "Push Press (BB)", sets: "4 × 6", note: "Slight leg drive, heavy OH" },
+      { id: "sh17", name: "Plate Front Raises", sets: "3 × 12", note: "Grip plate edges, control" },
+      { id: "sh18", name: "Seated Behind-Neck Press", sets: "3 × 10", note: "Only if mobile, light weight" },
+      { id: "sh19", name: "Incline Bench Rear Flyes", sets: "3 × 12", note: "Face down on incline" },
+      { id: "sh20", name: "Kettlebell Halos", sets: "3 × 8/dir", note: "Circle around head, core tight" },
+      { id: "sh21", name: "Single-Arm Cable OH Press", sets: "3 × 10/side", note: "Constant tension, balance" },
+      { id: "sh22", name: "Bus Drivers", sets: "3 × 10", note: "Hold plate out, rotate like steering" },
+    ],
+  },
+  {
+    id: "arms", name: "Arms", icon: "⚡", color: "#eab308",
+    exercises: [
+      { id: "ar1", name: "Barbell Curls", sets: "3 × 10", note: "No swinging, strict" },
+      { id: "ar2", name: "Hammer Curls", sets: "3 × 12", note: "Neutral grip, brachialis" },
+      { id: "ar3", name: "Tricep Rope Pushdowns", sets: "3 × 12", note: "Spread rope at bottom" },
+      { id: "ar4", name: "Skull Crushers (EZ bar)", sets: "3 × 10", note: "Elbows in, forehead level" },
+      { id: "ar5", name: "Incline DB Curls", sets: "3 × 10", note: "Full stretch at bottom" },
+      { id: "ar6", name: "Overhead Tricep Ext (cable)", sets: "3 × 12", note: "Deep stretch, lockout" },
+      { id: "ar7", name: "Preacher Curls", sets: "3 × 10", note: "Slow negative" },
+      { id: "ar8", name: "Close-Grip Bench Press", sets: "3 × 10", note: "Hands shoulder-width" },
+      { id: "ar9", name: "Concentration Curls", sets: "3 × 10/arm", note: "Peak contraction" },
+      { id: "ar10", name: "EZ Bar Curls", sets: "3 × 10", note: "Easier on wrists" },
+      { id: "ar11", name: "Tricep Kickbacks (DB)", sets: "3 × 12", note: "Lock elbow, squeeze at top" },
+      { id: "ar12", name: "Cable Curls (straight bar)", sets: "3 × 12", note: "Constant tension, no rest" },
+      { id: "ar13", name: "Diamond Push-Ups", sets: "3 × 12", note: "Tricep focused, hands together" },
+      { id: "ar14", name: "Spider Curls", sets: "3 × 10", note: "Chest on incline, arms hang" },
+      { id: "ar15", name: "Overhead DB Tricep Ext", sets: "3 × 12", note: "Both hands, one DB" },
+      { id: "ar16", name: "Cross-Body Hammer Curls", sets: "3 × 10/arm", note: "Curl across body, brachialis" },
+      { id: "ar17", name: "Tricep Dip Machine", sets: "3 × 12", note: "Heavy, controlled" },
+      { id: "ar18", name: "Zottman Curls", sets: "3 × 10", note: "Curl up supinated, lower pronated" },
+      { id: "ar19", name: "Single-Arm Tricep Pushdown", sets: "3 × 12/arm", note: "Reverse grip, squeeze" },
+      { id: "ar20", name: "21s (Barbell Curls)", sets: "3 × 21", note: "7 bottom, 7 top, 7 full" },
+      { id: "ar21", name: "Bench Dips (weighted)", sets: "3 × 12", note: "Plate on lap, deep" },
+      { id: "ar22", name: "Cable Bayesian Curls", sets: "3 × 10/arm", note: "Behind body, max stretch" },
+      { id: "ar23", name: "JM Press", sets: "3 × 10", note: "Hybrid skull crusher/close-grip" },
+      { id: "ar24", name: "Reverse Curls (EZ bar)", sets: "3 × 12", note: "Forearms + brachioradialis" },
+    ],
+  },
+  {
+    id: "legs", name: "Legs", icon: "🦵", color: "#22c55e",
+    exercises: [
+      { id: "lg1", name: "Back Squats", sets: "4 × 8", note: "Below parallel" },
+      { id: "lg2", name: "Romanian Deadlifts", sets: "4 × 10", note: "Hamstring stretch at bottom" },
+      { id: "lg3", name: "Leg Press", sets: "4 × 12", note: "Feet high = more glute/ham" },
+      { id: "lg4", name: "Walking Lunges (DB)", sets: "3 × 12/leg", note: "Long stride, knee over ankle" },
+      { id: "lg5", name: "Leg Curls", sets: "3 × 12", note: "Squeeze hamstrings hard" },
+      { id: "lg6", name: "Leg Extensions", sets: "3 × 12", note: "Pause at top, control down" },
+      { id: "lg7", name: "Bulgarian Split Squats", sets: "3 × 10/leg", note: "Rear foot on bench" },
+      { id: "lg8", name: "Calf Raises (seated)", sets: "4 × 15", note: "Full stretch, pause at top" },
+      { id: "lg9", name: "Hip Thrusts (BB)", sets: "3 × 12", note: "Squeeze glutes 2 sec at top" },
+      { id: "lg10", name: "Goblet Squats", sets: "3 × 12", note: "DB at chest, deep squat" },
+      { id: "lg11", name: "Front Squats", sets: "4 × 8", note: "Elbows high, core braced" },
+      { id: "lg12", name: "Sumo Deadlifts", sets: "4 × 6", note: "Wide stance, push floor apart" },
+      { id: "lg13", name: "Hack Squats (machine)", sets: "4 × 10", note: "Quad dominant, deep" },
+      { id: "lg14", name: "Standing Calf Raises", sets: "4 × 12", note: "Heavy, full ROM" },
+      { id: "lg15", name: "Step-Ups (DB)", sets: "3 × 10/leg", note: "High box, don't push off back" },
+      { id: "lg16", name: "Reverse Lunges (BB)", sets: "3 × 10/leg", note: "Step back, knee to floor" },
+      { id: "lg17", name: "Nordic Curls", sets: "3 × 6", note: "Slow negative, hamstring killer" },
+      { id: "lg18", name: "Sissy Squats", sets: "3 × 12", note: "Lean back, quads on fire" },
+      { id: "lg19", name: "Good Mornings (BB)", sets: "3 × 10", note: "Light, hinge at hips" },
+      { id: "lg20", name: "Lateral Lunges (DB)", sets: "3 × 10/side", note: "Wide step, sit into hip" },
+      { id: "lg21", name: "Pendulum Squats", sets: "3 × 12", note: "Machine, deep quad stretch" },
+      { id: "lg22", name: "Single-Leg Leg Press", sets: "3 × 10/leg", note: "Fix imbalances" },
+      { id: "lg23", name: "Glute Kickbacks (cable)", sets: "3 × 12/leg", note: "Squeeze at top, slow" },
+      { id: "lg24", name: "Stiff-Leg Deadlifts (DB)", sets: "3 × 10", note: "Straight legs, max stretch" },
+      { id: "lg25", name: "Wall Sits", sets: "3 × 45 sec", note: "Thighs parallel, burn it out" },
+    ],
+  },
+  {
+    id: "abs", name: "Abs & Core", icon: "🧱", color: "#f43f5e",
+    exercises: [
+      { id: "ab1", name: "Hanging Leg Raises", sets: "3 × 12", note: "Controlled, no swing" },
+      { id: "ab2", name: "Cable Crunches", sets: "3 × 15", note: "Curl down, squeeze" },
+      { id: "ab3", name: "Plank Hold", sets: "3 × 45 sec", note: "Neutral spine, brace hard" },
+      { id: "ab4", name: "Russian Twists", sets: "3 × 20", note: "Feet off ground, DB or plate" },
+      { id: "ab5", name: "Ab Rollouts", sets: "3 × 10", note: "Wheel or barbell, slow" },
+      { id: "ab6", name: "Bicycle Crunches", sets: "3 × 20", note: "Elbow to opposite knee" },
+      { id: "ab7", name: "Dead Bugs", sets: "3 × 10/side", note: "Low back pressed into floor" },
+      { id: "ab8", name: "Pallof Press", sets: "3 × 10/side", note: "Anti-rotation, hold 2 sec" },
+      { id: "ab9", name: "Decline Sit-Ups", sets: "3 × 15", note: "Plate on chest for load" },
+      { id: "ab10", name: "Hanging Knee Raises", sets: "3 × 15", note: "Easier than leg raises" },
+      { id: "ab11", name: "Woodchops (cable)", sets: "3 × 12/side", note: "High-to-low, rotate through core" },
+      { id: "ab12", name: "V-Ups", sets: "3 × 15", note: "Hands to toes at the top" },
+      { id: "ab13", name: "Reverse Crunches", sets: "3 × 15", note: "Knees to chest, lift hips" },
+      { id: "ab14", name: "Side Plank", sets: "3 × 30 sec/side", note: "Hips up, obliques engaged" },
+      { id: "ab15", name: "Dragon Flags", sets: "3 × 6", note: "Advanced, whole body rigid" },
+      { id: "ab16", name: "Toe Touches", sets: "3 × 20", note: "Legs straight up, reach" },
+      { id: "ab17", name: "Suitcase Carries", sets: "3 × 50 yd/side", note: "One DB, don't lean" },
+      { id: "ab18", name: "Copenhagen Plank", sets: "3 × 20 sec/side", note: "Top leg on bench, adductors + core" },
+      { id: "ab19", name: "L-Sit Hold", sets: "3 × 15 sec", note: "Dip bars, legs straight out" },
+      { id: "ab20", name: "Weighted Planks", sets: "3 × 30 sec", note: "Plate on back, brace hard" },
+      { id: "ab21", name: "Flutter Kicks", sets: "3 × 30 sec", note: "Low back on floor, small kicks" },
+      { id: "ab22", name: "Stir the Pot (Swiss ball)", sets: "3 × 10/dir", note: "Elbows on ball, circle" },
+    ],
+  },
+  {
+    id: "upper", name: "Upper Body", icon: "🏋️", color: "#a855f7",
+    exercises: [
+      { id: "up1", name: "Flat DB Bench Press", sets: "4 × 10", note: "Chest focus, control tempo" },
+      { id: "up2", name: "Bent-Over BB Rows", sets: "4 × 10", note: "Superset with bench" },
+      { id: "up3", name: "Seated DB Shoulder Press", sets: "3 × 10", note: "Full range" },
+      { id: "up4", name: "Lat Pulldowns", sets: "3 × 12", note: "Wide grip" },
+      { id: "up5", name: "Cable Flyes", sets: "3 × 12", note: "Chest stretch & squeeze" },
+      { id: "up6", name: "Face Pulls", sets: "3 × 15", note: "Rear delts & health" },
+      { id: "up7", name: "Tricep Dips", sets: "3 × 10", note: "Upright torso for triceps" },
+      { id: "up8", name: "Barbell Curls", sets: "3 × 10", note: "Finish strong" },
+      { id: "up9", name: "Incline DB Bench + Row SS", sets: "4 × 10", note: "Superset push/pull" },
+      { id: "up10", name: "Chest-Supported T-Bar", sets: "3 × 10", note: "No lower back fatigue" },
+      { id: "up11", name: "Arnold Press", sets: "3 × 10", note: "All three delt heads" },
+      { id: "up12", name: "Chin-Ups", sets: "3 × 8", note: "Underhand, lats + biceps" },
+      { id: "up13", name: "Cable Crossovers", sets: "3 × 12", note: "High cables, cross low" },
+      { id: "up14", name: "Hammer Curls", sets: "3 × 12", note: "Neutral grip arm builder" },
+      { id: "up15", name: "Skull Crushers", sets: "3 × 10", note: "EZ bar, elbows locked" },
+      { id: "up16", name: "Lateral Raises", sets: "4 × 12", note: "Light, high reps, shoulders" },
+      { id: "up17", name: "Single-Arm Cable Row", sets: "3 × 10/side", note: "Rotate & squeeze" },
+      { id: "up18", name: "Push-Up to Row (renegade)", sets: "3 × 8/side", note: "Push-up then row each arm" },
+      { id: "up19", name: "Landmine Press + Row", sets: "3 × 8/side", note: "Press then row, same arm" },
+      { id: "up20", name: "Straight-Arm Pulldowns", sets: "3 × 12", note: "Lat isolation to finish" },
+    ],
+  },
+];
+
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const DAY_SHORT = ["MON","TUE","WED","THU","FRI","SAT","SUN"];
+const STORAGE_KEY = "ironplan-schedule";
+
+/* ═══════ STATE ═══════ */
+let schedule = {};
+let currentView = "schedule";
+let selectedCategory = null;
+let selectedExercises = [];
+let targetDay = null;
+
+/* ═══════ STORAGE ═══════ */
+function loadSchedule() {
+  try { const d = localStorage.getItem(STORAGE_KEY); if (d) schedule = JSON.parse(d); } catch {}
+}
+function saveSchedule() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule)); } catch {}
+}
+
+/* ═══════ TOAST ═══════ */
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+/* ═══════ VIEWS ═══════ */
+function showView(v) {
+  currentView = v;
+  document.getElementById("view-schedule").classList.toggle("hidden", v !== "schedule");
+  document.getElementById("view-browse").classList.toggle("hidden", v !== "browse");
+  document.getElementById("view-category").classList.toggle("hidden", v !== "category");
+  document.getElementById("view-pickday").classList.toggle("hidden", v !== "addToDay");
+  document.getElementById("nav-schedule").className = v === "schedule" ? "active" : "inactive";
+  document.getElementById("nav-exercises").className = v !== "schedule" ? "active" : "inactive";
+
+  if (v === "schedule") { targetDay = null; selectedExercises = []; renderSchedule(); }
+  if (v === "browse") renderBrowse();
+  updateFloatingBar();
+}
+
+/* ═══════ RENDER SCHEDULE ═══════ */
+function renderSchedule() {
+  const wrap = document.getElementById("schedule-list");
+  const activeDays = DAYS.filter(d => (schedule[d] || []).length > 0).length;
+  const totalEx = DAYS.reduce((s, d) => s + (schedule[d] || []).length, 0);
+
+  document.getElementById("prog-count").textContent = totalEx + " exercises planned";
+  document.getElementById("prog-days").textContent = activeDays + "/7 days";
+  const pct = Math.round((activeDays / 7) * 100);
+  document.getElementById("prog-fill").style.width = pct + "%";
+
+  wrap.innerHTML = DAYS.map((day, i) => {
+    const items = schedule[day] || [];
+    const exHtml = items.length === 0
+      ? '<p class="rest-day">Rest Day</p>'
+      : '<div class="ex-list">' + items.map(ex =>
+          `<div class="ex-item">
+            <div class="ex-item-info"><span class="ex-item-name">${ex.name}</span><span class="ex-item-sets">${ex.sets}</span></div>
+            <button class="btn-remove" onclick="removeExercise('${day}','${ex.id}')">✕</button>
+          </div>`
+        ).join("") + '</div>';
+
+    return `<div class="day-card">
+      <div class="day-header">
+        <div class="day-label"><span class="day-short">${DAY_SHORT[i]}</span><span class="day-full">${day}</span></div>
+        <div class="day-actions">
+          ${items.length > 0 ? `<button class="btn-clear" onclick="clearDay('${day}')">Clear</button>` : ''}
+          <button class="btn-add" onclick="addToDay('${day}')">+ Add</button>
+        </div>
+      </div>
+      ${exHtml}
+    </div>`;
+  }).join("");
+}
+
+/* ═══════ RENDER BROWSE ═══════ */
+function renderBrowse() {
+  const pf = document.getElementById("picking-for");
+  if (targetDay) { pf.innerHTML = 'Adding to <strong>' + targetDay + '</strong>'; pf.classList.remove("hidden"); }
+  else pf.classList.add("hidden");
+
+  document.getElementById("cat-grid").innerHTML = CATEGORIES.map(cat =>
+    `<button class="cat-card" style="border-color:${cat.color}44" onclick="openCategory('${cat.id}')">
+      <span class="cat-icon">${cat.icon}</span>
+      <span class="cat-name" style="color:${cat.color}">${cat.name}</span>
+      <span class="cat-count">${cat.exercises.length} exercises</span>
+    </button>`
+  ).join("");
+}
+
+/* ═══════ RENDER CATEGORY ═══════ */
+function openCategory(catId) {
+  selectedCategory = CATEGORIES.find(c => c.id === catId);
+  selectedExercises = [];
+  showView("category");
+  renderCategory();
+}
+
+function renderCategory() {
+  const cat = selectedCategory;
+  document.getElementById("cat-header").innerHTML =
+    `<span>${cat.icon}</span><h2 style="color:${cat.color}">${cat.name}</h2>`;
+
+  document.getElementById("ex-detail-list").innerHTML = cat.exercises.map(ex => {
+    const sel = selectedExercises.find(e => e.id === ex.id);
+    return `<button class="ex-detail-card ${sel ? 'selected' : ''}" style="border-color:${sel ? cat.color : '#1f1f1f'};background:${sel ? cat.color + '15' : '#111'}" onclick="toggleExercise('${ex.id}')">
+      <div class="checkbox ${sel ? 'checked' : ''}" style="${sel ? 'border-color:' + cat.color + ';background:' + cat.color : ''}">
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6.5L4.5 9L10 3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div style="flex:1">
+        <div class="ex-detail-name">${ex.name}</div>
+        <div class="ex-detail-meta">
+          <span class="ex-detail-sets" style="color:${cat.color}">${ex.sets}</span>
+          <span class="ex-detail-note">${ex.note}</span>
+        </div>
+      </div>
+    </button>`;
+  }).join("");
+
+  updateFloatingBar();
+}
+
+function goBackFromCategory() {
+  showView("browse");
+}
+
+/* ═══════ TOGGLE EXERCISE ═══════ */
+function toggleExercise(exId) {
+  const ex = selectedCategory.exercises.find(e => e.id === exId);
+  const idx = selectedExercises.findIndex(e => e.id === exId);
+  if (idx >= 0) selectedExercises.splice(idx, 1);
+  else selectedExercises.push(ex);
+  renderCategory();
+}
+
+/* ═══════ FLOATING BAR ═══════ */
+function updateFloatingBar() {
+  const bar = document.getElementById("floating-bar");
+  if (currentView === "category" && selectedExercises.length > 0) {
+    bar.classList.add("show");
+    document.getElementById("floating-count").textContent = selectedExercises.length + " selected";
+    const btn = document.getElementById("floating-btn");
+    btn.style.background = selectedCategory.color;
+    if (targetDay) {
+      btn.textContent = "Add to " + targetDay;
+      btn.onclick = () => addExercisesToDay(targetDay);
+    } else {
+      btn.textContent = "Pick a Day →";
+      btn.onclick = () => showPickDay();
+    }
+  } else {
+    bar.classList.remove("show");
+  }
+}
+
+/* ═══════ PICK DAY ═══════ */
+function showPickDay() {
+  showView("addToDay");
+  document.getElementById("pick-day-title").textContent =
+    "Add " + selectedExercises.length + " exercise" + (selectedExercises.length > 1 ? "s" : "") + " to:";
+
+  document.getElementById("pick-day-grid").innerHTML = DAYS.map(day => {
+    const count = (schedule[day] || []).length;
+    return `<button class="pick-day-btn" onclick="addExercisesToDay('${day}')">
+      <span class="pick-day-name">${day}</span>
+      <span class="pick-day-count">${count > 0 ? count + ' exercises' : 'Rest day'}</span>
+    </button>`;
+  }).join("");
+}
+
+/* ═══════ ADD / REMOVE ═══════ */
+function addToDay(day) {
+  targetDay = day;
+  selectedExercises = [];
+  showView("browse");
+}
+
+function addExercisesToDay(day) {
+  const current = schedule[day] || [];
+  const newOnes = selectedExercises.filter(e => !current.find(c => c.id === e.id));
+  schedule[day] = [...current, ...newOnes];
+  saveSchedule();
+  showToast("Added " + newOnes.length + " exercise" + (newOnes.length !== 1 ? "s" : "") + " to " + day);
+  selectedExercises = [];
+  targetDay = null;
+  showView("schedule");
+}
+
+function removeExercise(day, exId) {
+  schedule[day] = (schedule[day] || []).filter(e => e.id !== exId);
+  if (schedule[day].length === 0) delete schedule[day];
+  saveSchedule();
+  renderSchedule();
+}
+
+function clearDay(day) {
+  delete schedule[day];
+  saveSchedule();
+  showToast("Cleared " + day);
+  renderSchedule();
+}
+
+/* ═══════ INIT ═══════ */
+loadSchedule();
+renderSchedule();
+</script>
+</body>
+</html>
